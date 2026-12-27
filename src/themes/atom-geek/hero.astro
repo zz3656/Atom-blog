@@ -27,6 +27,8 @@ const fmtBytes = (n: number): string => {
   return `${n} B`;
 };
 
+// 点阵字标只对应这几个字：站点标题不同时改回普通大标题（主题可通用）
+const WORDMARK_TEXT = '因特吧';
 // 「因特吧」点阵字标（22 行 × 73 列：只用 # 与空格，任何等宽字体下都不会错位）
 const WORDMARK = `                                ##        ##
     ####################        ##        ##                 ###########
@@ -62,8 +64,14 @@ const WORDMARK = `                                ##        ##
     </p>
 
     <h1 class="hero-title">
-      <pre class="term-wordmark" aria-hidden="true">{WORDMARK}</pre>
-      <span class="term-sr">{title}</span>
+      {title === WORDMARK_TEXT ? (
+        <>
+          <pre class="term-wordmark" aria-hidden="true">{WORDMARK}</pre>
+          <span class="term-sr">{title}</span>
+        </>
+      ) : (
+        <span class="term-title-text">{title}</span>
+      )}
     </h1>
 
     <div class="term-boot">

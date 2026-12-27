@@ -34,6 +34,15 @@ All notable changes to this project will be documented in this file.
 - 新增 `site.config.json`（数据文件）：`domain` / `repo` / `githubUser`。`astro.config.mjs` 读它，
   环境变量优先；派生站点改这一个文件即可，不必再改构建配置
 
+### 🐛 Fixed — atom-geek 主题适配收尾
+
+- **`DEFAULT_THEME_ID` 生效**：`BaseLayout` / 首页 Hero / `manifest.json` 此前直接取 `themes[0]`，站点配置的 `DEFAULT_THEME_ID='atom-geek'` 从未被读取；新增 `resolveDefaultThemeId()` 统一解析（优先配置，未注册回退首个），多主题并存时默认主题与 Hero 不再错位
+- **TUI 直角化补漏**：`.theme-icon`、`:focus-visible`、`.search-result-title mark` 里写死的圆角在 overlay 中归零
+- **主题包可移植**：`hero.astro` 的点阵字标只在站点标题 =「因特吧」时显示，其余站点回落普通大标题（`.term-title-text`）
+- **`npm run verify:theme` 可用**：补齐 `ops/tools/theme-audit.mjs`（overlay 作用域 / `!important` / 版式宽度 / token 对称 / 对比度 / 字标八视口几何）
+- **媒体查询统一**：overlay 的 `@media (width <= 600px)` 改为 `max-width: 600px`，与共享模块写法一致
+- `docs/THEMING.md`：澄清 `--radius*` 可在 overlay.css 覆盖做直角化（不可改宽度）
+
 ### 🐛 Fixed
 
 - **搜索索引 / RSS 的 slug 与 Astro 真实路由对齐**：新增项目级 `src/utils/slug.ts`（github-slugger 规则：

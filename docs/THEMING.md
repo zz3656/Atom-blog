@@ -175,9 +175,9 @@ v1.1.3 起去掉了 6 个「定义了但全站零引用」的 token：`--accent-
 | Token | 默认值 | 说明 |
 |-------|--------|------|
 
-布局相关 token（**必须**留在 `_variables.css`，**不要**在主题里覆盖）：
+布局相关 token（**必须**留在 `_variables.css`，**不要**在 `light.css` / `dark.css` 里覆盖）：
 - `--font-display` / `--font-sans` / `--font-mono`
-- `--radius` / `--radius-lg` / `--radius-sm`
+- `--radius` / `--radius-lg` / `--radius-sm`（可在 `overlay.css` 里改成 0px 做「直角化」观感，不可改宽度）
 - `--max-width` / `--content-width` / `--header-height`
 - `--rule-height` / `--rule-major` / `--rule-minor`（刻度尺几何）
 - `--log-gutter`（日志列表序号槽宽度）

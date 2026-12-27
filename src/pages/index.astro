@@ -12,12 +12,14 @@ import {
   HERO_EYEBROW_SUB,
   HERO_ACTIONS,
   POSTS_PER_PAGE,
+  DEFAULT_THEME_ID,
 } from '../consts';
 import { getPublishedPosts } from '../utils/collection';
 import { normalizeCategory } from '../utils/blog';
 import { formatDateISO } from '../utils/date';
 import { blogListUrl, baseAssetsPath } from '../utils/path';
 import { themes } from '../generated/themes';
+import { resolveDefaultThemeId } from '../utils/themes';
 
 const allPosts = await getPublishedPosts();
 const pagePosts = allPosts.slice(0, POSTS_PER_PAGE);
@@ -40,7 +42,10 @@ const themeHeroes = import.meta.glob('../themes/*/hero.astro', { eager: true }) 
   string,
   { default: any }
 >;
-const activeThemeId = themes[0]?.id ?? '';
+const activeThemeId = resolveDefaultThemeId(
+  themes.map((t) => t.id),
+  DEFAULT_THEME_ID,
+);
 const ThemeHero = themeHeroes[`../themes/${activeThemeId}/hero.astro`]?.default;
 
 // 全站文章正文的 UTF-8 字节数（构建期统计，真实数据）
@@ -73,59 +78,59 @@ const heroProps = {
   {ThemeHero ? (
     <ThemeHero {...heroProps} />
   ) : (
-  <section class="hero">
-    <div class="hero-inner">
-      <div class="hero-main">
-        <p class="hero-eyebrow">
-          <span class="hero-eyebrow-mark"></span>
-          {HERO_EYEBROW}
-          {HERO_EYEBROW_SUB && <span class="hero-eyebrow-sub">{HERO_EYEBROW_SUB}</span>}
-        </p>
-        <h1>
-          <HeroIcon src={SITE_HERO_ICON} />
-          <Fragment set:html={HERO_TITLE} />
-        </h1>
-        <div class="rule rule--draw"></div>
-        <p class="hero-desc">{HERO_DESCRIPTION}</p>
-        {visibleHeroActions.length > 0 && (
-          <div class="hero-actions">
-            {visibleHeroActions.map((action) => (
-              <a
-                href={baseAssetsPath(action.href)}
-                class:list={['btn', `btn-${action.variant ?? 'primary'}`]}
-              >
-                {action.label}
-              </a>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <aside class="hero-telemetry" aria-label="站点数据">
-        <p class="telemetry-label">Telemetry</p>
-        <dl class="telemetry-list">
-          <div class="telemetry-row">
-            <dt>Posts</dt>
-            <dd>{String(totalPosts).padStart(2, '0')}</dd>
-          </div>
-          <div class="telemetry-row">
-            <dt>Categories</dt>
-            <dd>{String(categorySet.size).padStart(2, '0')}</dd>
-          </div>
-          <div class="telemetry-row">
-            <dt>Tags</dt>
-            <dd>{String(tagSet.size).padStart(2, '0')}</dd>
-          </div>
-          {latestDate && (
-            <div class="telemetry-row telemetry-row--wide">
-              <dt>Latest</dt>
-              <dd>{formatDateISO(latestDate)}</dd>
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-main">
+          <p class="hero-eyebrow">
+            <span class="hero-eyebrow-mark"></span>
+            {HERO_EYEBROW}
+            {HERO_EYEBROW_SUB && <span class="hero-eyebrow-sub">{HERO_EYEBROW_SUB}</span>}
+          </p>
+          <h1>
+            <HeroIcon src={SITE_HERO_ICON} />
+            <Fragment set:html={HERO_TITLE} />
+          </h1>
+          <div class="rule rule--draw"></div>
+          <p class="hero-desc">{HERO_DESCRIPTION}</p>
+          {visibleHeroActions.length > 0 && (
+            <div class="hero-actions">
+              {visibleHeroActions.map((action) => (
+                <a
+                  href={baseAssetsPath(action.href)}
+                  class:list={['btn', `btn-${action.variant ?? 'primary'}`]}
+                >
+                  {action.label}
+                </a>
+              ))}
             </div>
           )}
-        </dl>
-      </aside>
-    </div>
-  </section>
+        </div>
+
+        <aside class="hero-telemetry" aria-label="站点数据">
+          <p class="telemetry-label">Telemetry</p>
+          <dl class="telemetry-list">
+            <div class="telemetry-row">
+              <dt>Posts</dt>
+              <dd>{String(totalPosts).padStart(2, '0')}</dd>
+            </div>
+            <div class="telemetry-row">
+              <dt>Categories</dt>
+              <dd>{String(categorySet.size).padStart(2, '0')}</dd>
+            </div>
+            <div class="telemetry-row">
+              <dt>Tags</dt>
+              <dd>{String(tagSet.size).padStart(2, '0')}</dd>
+            </div>
+            {latestDate && (
+              <div class="telemetry-row telemetry-row--wide">
+                <dt>Latest</dt>
+                <dd>{formatDateISO(latestDate)}</dd>
+              </div>
+            )}
+          </dl>
+        </aside>
+      </div>
+    </section>
   )}
 
   <section class="recent-posts">

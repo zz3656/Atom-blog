@@ -9,18 +9,27 @@
 import type { APIRoute } from 'astro';
 import {
   DEFAULT_THEME_COLORS,
+  DEFAULT_THEME_ID,
   SITE_DESCRIPTION,
   SITE_FAVICON,
   SITE_NAME,
   SITE_TITLE,
 } from '../consts';
 import { themes } from '../generated/themes';
+import { resolveDefaultThemeId } from '../utils/themes';
 import { absoluteUrl } from '../utils/path';
 
 export const prerender = true;
 
 export const GET: APIRoute = () => {
-  const theme = themes[0];
+  const theme = themes.find(
+    (t) =>
+      t.id ===
+      resolveDefaultThemeId(
+        themes.map((x) => x.id),
+        DEFAULT_THEME_ID,
+      ),
+  );
   const light = theme?.themeColor?.light ?? DEFAULT_THEME_COLORS.light;
 
   const manifest = {

@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isValidThemeId, isValidMode, scanThemes } from '../src/utils/themes';
+import {
+  isValidThemeId,
+  isValidMode,
+  resolveDefaultThemeId,
+  scanThemes,
+} from '../src/utils/themes';
 
 describe('isValidThemeId', () => {
   it('accepts lowercase letters and digits', () => {
@@ -133,5 +138,24 @@ describe('scanThemes options', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('resolveDefaultThemeId', () => {
+  it('prefers the configured theme when registered', () => {
+    expect(resolveDefaultThemeId(['atom-default', 'atom-geek'], 'atom-geek')).toBe('atom-geek');
+  });
+
+  it('falls back to the first theme when the configured one is missing', () => {
+    expect(resolveDefaultThemeId(['atom-geek'], 'atom-default')).toBe('atom-geek');
+    expect(resolveDefaultThemeId(['a', 'b'], 'nope')).toBe('a');
+  });
+
+  it('returns an empty string when no themes are registered and no preference', () => {
+    expect(resolveDefaultThemeId([])).toBe('');
+  });
+
+  it('returns the preference when no themes are registered but a preference exists', () => {
+    expect(resolveDefaultThemeId([], 'atom-geek')).toBe('atom-geek');
   });
 });

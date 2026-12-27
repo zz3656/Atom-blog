@@ -138,3 +138,13 @@ export function isValidThemeId(id: string): boolean {
 export function isValidMode(mode: string): mode is 'light' | 'dark' {
   return mode === 'light' || mode === 'dark';
 }
+
+/**
+ * 解析站点默认主题 ID：优先站点配置 DEFAULT_THEME_ID；
+ * 该主题未注册（被删/改名/拼错）时回退清单首个可用主题。
+ * 两处（BaseLayout / index hero / manifest）都走这一个函数，避免各自写一套判断。
+ */
+export function resolveDefaultThemeId(themeIds: string[], preferred?: string): string {
+  if (preferred && themeIds.includes(preferred)) return preferred;
+  return themeIds[0] ?? preferred ?? '';
+}

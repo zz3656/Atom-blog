@@ -16,6 +16,13 @@ html[data-theme='atom-geek'] {
   --radius-sm: 0px;
 }
 
+/* 共享模块里少数直接写死的圆角（不走 --radius），这里逐个归零，保持终端直角 */
+html[data-theme='atom-geek'] .theme-toggle .theme-icon,
+html[data-theme='atom-geek'] :focus-visible,
+html[data-theme='atom-geek'] .search-result-title mark {
+  border-radius: 0;
+}
+
 /* ===== ② 终端标题栏 ===== */
 html[data-theme='atom-geek'] .site-header {
   border-bottom: 1px solid var(--border-glow);
@@ -191,6 +198,17 @@ html[data-theme='atom-geek'] .term-wordmark {
   animation: atomGeekType 1.6s steps(73, end) both;
 }
 
+/* 非「因特吧」站点的回退标题（不用点阵字标时的普通大标题） */
+html[data-theme='atom-geek'] .term-title-text {
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+
 html[data-theme='atom-geek'] .term-boot {
   display: flex;
   flex-direction: column;
@@ -294,7 +312,7 @@ html[data-theme='atom-geek'] .hero-eyebrow-sub {
 }
 
 /* 窄屏：自检键名收窄，字标与描述让位给正文 */
-@media (width <= 600px) {
+@media (max-width: 600px) {
   html[data-theme='atom-geek'] .term-boot {
     font-size: 0.72rem;
     padding-left: 0.75rem;
@@ -514,7 +532,7 @@ html[data-theme='atom-geek'] .image-zoom-close:hover {
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
-@media (width <= 600px) {
+@media (max-width: 600px) {
   html[data-theme='atom-geek'] .image-zoom-overlay {
     padding: 1rem;
   }
