@@ -12,6 +12,8 @@ import {
 } from '../consts';
 import { rssUrl, baseAssetsPath, absoluteUrl } from '../utils/path';
 import { themes } from '../generated/themes';
+// 首屏标题/正文字体的构建产物地址（用于 preload，避免 font-display: swap 时闪烁）
+import archivoFontUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 
 interface Props {
   title: string;
@@ -45,7 +47,7 @@ const themeColorDark = defaultTheme?.themeColor?.dark ?? DEFAULT_THEME_COLORS.da
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme={defaultThemeId} data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -90,6 +92,7 @@ const themeColorDark = defaultTheme?.themeColor?.dark ?? DEFAULT_THEME_COLORS.da
 
     <!-- 字体已自托管（fontsource），见 src/styles/global.css 顶部；
          不再向 fonts.googleapis.com 发请求（大陆不可达时会挂住首屏渲染） -->
+    <link rel="preload" href={archivoFontUrl} as="font" type="font/woff2" crossorigin />
     <title>{fullTitle}</title>
     <script is:inline define:vars={{ defaultThemeId, themeIds }}>
       // Apply theme synchronously before page render to avoid FOUC
@@ -98,14 +101,18 @@ const themeColorDark = defaultTheme?.themeColor?.dark ?? DEFAULT_THEME_COLORS.da
       // 新增/删除主题后会自动同步，无需手动维护硬编码列表。
       (function () {
         var html = document.documentElement;
-        var id = localStorage.getItem('themeId');
-        var mode = localStorage.getItem('themeMode');
-        if (!id || themeIds.indexOf(id) === -1) id = defaultThemeId;
-        if (mode !== 'light' && mode !== 'dark') {
-          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        try {
+          var id = localStorage.getItem('themeId');
+          var mode = localStorage.getItem('themeMode');
+          if (!id || themeIds.indexOf(id) === -1) id = defaultThemeId;
+          if (mode !== 'light' && mode !== 'dark') {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          html.setAttribute('data-theme', id);
+          html.setAttribute('data-mode', mode);
+        } catch (_err) {
+          // localStorage 不可用时保留服务端预置的默认主题属性（页面仍能正常配色）
         }
-        html.setAttribute('data-theme', id);
-        html.setAttribute('data-mode', mode);
       })();
     </script>
     <slot name="head" />

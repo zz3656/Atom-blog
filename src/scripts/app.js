@@ -39,11 +39,17 @@
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   function highlightSafe(text, query) {
-    if (!query) return escapeHTML(text);
-    return escapeHTML(text).replace(
-      new RegExp('(' + escapeRegex(escapeHTML(query)) + ')', 'gi'),
-      '<mark>$1</mark>',
-    );
+    var str = String(text);
+    if (!query) return escapeHTML(str);
+    // 在原始文本上匹配、再分别转义片段；不要在 escapeHTML 之后的实体串上做正则，
+    // 否则搜 "amp" 会把 &amp; 拆开插进 <mark>，把实体显示搞坏。
+    var re = new RegExp('(' + escapeRegex(String(query)) + ')', 'gi');
+    return str
+      .split(re)
+      .map(function (part, i) {
+        return i % 2 === 1 ? '<mark>' + escapeHTML(part) + '</mark>' : escapeHTML(part);
+      })
+      .join('');
   }
   function scorePost(item, query) {
     var score = 0;
@@ -84,12 +90,14 @@
     if (!themeToggle) return;
     themeToggle.setAttribute(
       'aria-label',
-      currentMode() === 'dark' ? '切换到浅色模式' : '切换到深色模式'
+      currentMode() === 'dark' ? '切换到浅色模式' : '切换到深色模式',
     );
   }
   function setMode(mode) {
     root.setAttribute('data-mode', mode);
-    try { localStorage.setItem('themeMode', mode); } catch (e) {}
+    try {
+      localStorage.setItem('themeMode', mode);
+    } catch (e) {}
     syncThemeLabel();
   }
 
@@ -101,7 +109,9 @@
       var next = currentMode() === 'dark' ? 'light' : 'dark';
       setMode(next);
       // 记录"已手动设置"，不再跟随系统主题
-      try { localStorage.setItem('themeModeAuto', '0'); } catch (e) {}
+      try {
+        localStorage.setItem('themeModeAuto', '0');
+      } catch (e) {}
     });
 
     // 跟随系统主题：仅在用户从未手动设置过时生效
@@ -111,7 +121,9 @@
       try {
         if (localStorage.getItem('themeModeAuto') === '0') return;
         setMode(e.matches ? 'dark' : 'light');
-      } catch (err) { /* localStorage 不可用，静默 */ }
+      } catch (err) {
+        /* localStorage 不可用，静默 */
+      }
     };
     if (mql.addEventListener) {
       mql.addEventListener('change', handleSystemThemeChange);
@@ -143,11 +155,25 @@
   // ============================================================
   var searchInput = document.getElementById('search-input');
   var searchResults = document.getElementById('search-results');
+  var searchWrapper = searchInput ? searchInput.closest('.search-wrapper') : null;
 
   if (searchInput && searchResults) {
     var searchIndex = [];
     var indexLoaded = false;
     var indexLoading = false;
+    // 索引尚未就绪时把查询挂起；索引到位后立刻补跑，避免弱网下查询被静默丢弃
+    var pendingQuery = null;
+
+    function showSearchMessage(text) {
+      while (searchResults.firstChild) searchResults.removeChild(searchResults.firstChild);
+      var msg = document.createElement('div');
+      msg.className = 'search-no-result';
+      msg.textContent = text;
+      msg.setAttribute('role', 'option');
+      searchResults.appendChild(msg);
+      searchResults.classList.add('active');
+      searchInput.setAttribute('aria-expanded', 'true');
+    }
 
     function ensureIndexLoaded() {
       if (indexLoaded || indexLoading) return;
@@ -160,9 +186,17 @@
         .then(function (data) {
           searchIndex = data;
           indexLoaded = true;
+          if (pendingQuery) {
+            var q = pendingQuery;
+            pendingQuery = null;
+            doSearch(q);
+          }
         })
         .catch(function (e) {
           console.warn('Search index not loaded:', e.message);
+          var hadPending = pendingQuery !== null;
+          pendingQuery = null;
+          if (hadPending) showSearchMessage('搜索索引加载失败，请稍后重试');
         })
         .finally(function () {
           indexLoading = false;
@@ -218,23 +252,19 @@
     function search(query) {
       query = query.trim().toLowerCase();
       if (!query) {
+        pendingQuery = null;
         searchResults.classList.remove('active');
         searchInput.setAttribute('aria-expanded', 'false');
         return;
       }
       if (!indexLoaded) {
+        // 索引还在路上：把查询挂起并显示加载态（不再用 50ms 轮询 + 3s 超时丢弃）
+        pendingQuery = query;
         ensureIndexLoaded();
-        var pollId = setInterval(function () {
-          if (indexLoaded) {
-            clearInterval(pollId);
-            doSearch(query);
-          }
-        }, 50);
-        setTimeout(function () {
-          clearInterval(pollId);
-        }, 3000);
+        showSearchMessage('正在加载索引…');
         return;
       }
+      pendingQuery = null;
       doSearch(query);
     }
 
@@ -253,14 +283,22 @@
       }
     });
 
-    searchInput.addEventListener('keydown', function (e) {
+    // 键盘监听挂在 document 上，作用域用「结果面板是否展开」来限定。
+    // 挂在 input 上时，↓ 把焦点移到结果项后焦点离开 input，后续 ↑/↓/Enter/Esc 全部失灵。
+    document.addEventListener('keydown', function (e) {
+      var panelOpen = searchResults.classList.contains('active');
+      var inInput = document.activeElement === searchInput;
+      var inWrapper = !!(searchWrapper && searchWrapper.contains(document.activeElement));
+
       if (e.key === 'Escape') {
+        if (!panelOpen && !inInput) return;
         searchResults.classList.remove('active');
         searchInput.setAttribute('aria-expanded', 'false');
-        searchInput.blur();
+        if (inInput) searchInput.blur();
+        else if (inWrapper) searchInput.focus();
         return;
       }
-      if (!searchResults.classList.contains('active')) return;
+      if (!panelOpen) return;
       var items = searchResults.querySelectorAll('.search-result-item');
       if (items.length === 0) return;
       var idx = Array.prototype.indexOf.call(items, document.activeElement);
@@ -270,9 +308,10 @@
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         items[idx > 0 ? idx - 1 : items.length - 1].focus();
-      } else if (e.key === 'Enter' && idx >= 0) {
+      } else if (e.key === 'Enter') {
         e.preventDefault();
-        items[idx].click();
+        // 没选中任何一条时，打开第一条（页脚快捷键提示的 [Enter] 打开）
+        items[idx >= 0 ? idx : 0].click();
       }
     });
   }
@@ -443,13 +482,11 @@
     var bar = document.querySelector('.reading-progress-fill');
     if (bar) {
       function updateProgress() {
-        var rect = postContent.getBoundingClientRect();
-        var total = postContent.scrollHeight;
-        var scrolled = Math.max(
-          0,
-          Math.min(1, (window.innerHeight - rect.top) / (total + window.innerHeight - rect.height)),
-        );
-        bar.style.width = scrolled * 100 + '%';
+        // 整页阅读进度：页面顶部 0%，滚到底部 100%
+        var doc = document.documentElement;
+        var max = doc.scrollHeight - window.innerHeight;
+        var scrolled = max > 0 ? Math.max(0, Math.min(1, window.scrollY / max)) : 0;
+        bar.style.width = (scrolled * 100).toFixed(1) + '%';
       }
       window.addEventListener('scroll', updateProgress, { passive: true });
       window.addEventListener('resize', updateProgress, { passive: true });

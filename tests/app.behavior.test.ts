@@ -393,6 +393,147 @@ describe('reading progress', () => {
     // width 仍应为合法百分比
     expect(bar.style.width).toMatch(/^\d+(\.\d+)?%$/);
   });
+
+  it('computes progress across the document scroll range (0% → 100%)', () => {
+    const bar = document.querySelector('.reading-progress-fill') as HTMLElement;
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      value: 2000,
+      configurable: true,
+    });
+    Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true });
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
+
+    window.dispatchEvent(new Event('scroll'));
+    expect(bar.style.width).toBe('0%');
+
+    window.scrollY = 500;
+    window.dispatchEvent(new Event('scroll'));
+    expect(bar.style.width).toBe('50%');
+
+    window.scrollY = 1000;
+    window.dispatchEvent(new Event('scroll'));
+    expect(bar.style.width).toBe('100%');
+
+    delete (document.documentElement as unknown as { scrollHeight?: number }).scrollHeight;
+    delete (window as unknown as { innerHeight?: number }).innerHeight;
+    delete (window as unknown as { scrollY?: number }).scrollY;
+  });
+});
+
+// ============================================================
+// Search (pending index / keyboard navigation / error state)
+// ============================================================
+describe('search', () => {
+  const SEARCH_HTML = `
+    <body>
+      <div class="search-wrapper">
+        <input id="search-input" type="search" aria-label="搜索文章" />
+        <div id="search-results" class="search-results"></div>
+      </div>
+    </body>
+  `;
+
+  it('waits for a slow index and runs the pending query when it arrives', async () => {
+    let resolveFetch!: (value: unknown) => void;
+    const fetchMock = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    // @ts-ignore
+    globalThis.fetch = fetchMock;
+    vi.useFakeTimers();
+    try {
+      setupPage(SEARCH_HTML);
+      const input = document.getElementById('search-input') as HTMLInputElement;
+      const results = document.getElementById('search-results') as HTMLElement;
+
+      input.value = 'astro';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(250);
+
+      // 索引未到位：显示加载态，而不是静默丢弃
+      expect(results.textContent).toContain('正在加载索引');
+      expect(results.classList.contains('active')).toBe(true);
+
+      resolveFetch({
+        ok: true,
+        json: async () => [
+          {
+            slug: 'astro-blog-tutorial',
+            title: 'Astro Guide',
+            description: 'desc',
+            content: 'astro',
+            categories: '',
+            tags: [],
+          },
+        ],
+      });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+
+      expect(results.querySelectorAll('.search-result-item').length).toBe(1);
+      expect(results.textContent).toContain('Astro Guide');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows an error message when the index fails to load', async () => {
+    // @ts-ignore
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error('network down'));
+    vi.useFakeTimers();
+    try {
+      setupPage(SEARCH_HTML);
+      const input = document.getElementById('search-input') as HTMLInputElement;
+      const results = document.getElementById('search-results') as HTMLElement;
+      input.value = 'astro';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(250);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(results.textContent).toContain('加载失败');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps keyboard navigation working after focus moves to a result', async () => {
+    // @ts-ignore
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { slug: 'one', title: 'One', description: '', content: 'term', categories: '', tags: [] },
+        { slug: 'two', title: 'Two', description: '', content: 'term', categories: '', tags: [] },
+      ],
+    });
+    vi.useFakeTimers();
+    try {
+      setupPage(SEARCH_HTML);
+      const input = document.getElementById('search-input') as HTMLInputElement;
+      const results = document.getElementById('search-results') as HTMLElement;
+
+      input.focus();
+      await Promise.resolve();
+      await Promise.resolve();
+      input.value = 'term';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(250);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const items = results.querySelectorAll('.search-result-item');
+      expect(items.length).toBe(2);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement).toBe(items[0]);
+      // 焦点离开 input 后，键盘事件应继续由 document 上的监听器处理
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement).toBe(items[1]);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(results.classList.contains('active')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 // ============================================================

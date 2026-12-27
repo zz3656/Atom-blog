@@ -43,7 +43,7 @@
 | 📁 **分类 + 标签**     | 分类（单数）组织文章大类，标签（可多）标注细分主题                             |
 | 🚀 **双平台部署**      | GitHub Actions 自动构建，支持 GitHub Pages / Cloudflare Pages                  |
 | 🔍 **SEO 友好**        | 语义化 HTML、Open Graph / Twitter Card / JSON-LD 结构化数据、Sitemap、RSS 订阅 |
-| 📦 **超小体积**        | 首页 HTML ~14KB gzipped（CSS 内联，无额外请求）；单篇文章 ~18KB gzipped             |
+| 📦 **超小体积**        | 首页 HTML ~5KB gzipped（另共享 CSS ~11KB gzip，跨页缓存）；单篇文章 HTML ~9KB gzipped |
 | 💯 **Lighthouse 满分** | 在简洁页面上可达到 100/100（性能/无障碍/SEO）；内置配置：语义化 HTML、canonical、OG、Twitter Card、JSON-LD、sitemap、RSS、a11y skip-link |
 | 🎚️ **Token 化设计系统** | 组件层零硬编码颜色，12 组语义表面 token 驱动全部配色，第三方主题零配置接入 |
 | 📐 **刻度尺视觉语言** | 横竖刻度线贯穿全站，日志列表配标尺脊线，让"按时间排列的日志"成为可读的视觉结构 |
@@ -115,6 +115,7 @@ Atom/
 ├── astro-plugins/
 │   ├── theme-loader.mjs       # 构建时扫描 src/themes/
 │   ├── remark-img-lazy.mjs    # Markdown 图片懒加载
+│   ├── rehype-base-links.mjs  # 正文站内绝对链接自动补部署 base
 │   └── rehype-table-scroll.mjs # 宽表格包可横向滚动容器
 ├── public/
 │   ├── favicon.svg            # 浏览器标签页图标

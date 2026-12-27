@@ -43,6 +43,21 @@ All notable changes to this project will be documented in this file.
   已排除；文章数超过一页的站点不再误报
 
 
+### 🐛 Fixed — 搜索 / 进度条 / 子路径链接 / 主题扫描
+
+- **搜索结果键盘导航**：键盘监听从 `#search-input` 移到 `document`，焦点移到结果项后 ↑/↓/Enter/Esc 继续可用；未选中时 Enter 打开第一条
+- **搜索索引加载**：慢网不再用 50ms 轮询 + 3 秒丢弃查询，改为 `pendingQuery` 挂起 + 加载态；加载失败显示错误提示而非永远「正在加载索引…」
+- **搜索高亮实体损坏**：搜索 `amp` 会把 `&amp;` 拆开插 `<mark>`；改为在原始文本上切分匹配、再逐段转义
+- **阅读进度条**：按整页滚动区间计算（顶部 0%、底部 100%），不再一进文章页就接近满格
+- **Markdown 正文站内绝对链接**：新增 `astro-plugins/rehype-base-links.mjs`，`welcome.md` 里的 `/blog/...` 等链接在 GitHub Pages 子路径下自动补 `/Atom` 前缀（`verify-build-links` 只查 dist 映射，查不到这类运行时 404）
+- **主题扫描单一实现**：`astro-plugins/theme-loader.mjs` 改为复用 `src/utils/themes.ts` 的 `scanThemes({ themesDir, onWarn })`；补齐 manifest id 校验、mode 文件存在校验、`default` 置顶排序、dev 监听 `unlink / unlinkDir`
+- **无 JS / localStorage 不可用**：`<html>` 服务端预置默认 `data-theme` / `data-mode`，内联主题脚本加 try/catch，不再整页无配色
+- **日期时区**：`formatDateISO` 改用 UTC getter，UTC 零点解析的 frontmatter 日期不会在负时区构建机上差一天
+- **字体 preload**：`BaseLayout` 为 Archivo Variable 增加 `<link rel="preload">`，与 CSS 引用同一个哈希文件
+- **样式表外链**：`inlineStylesheets: 'auto'`。实测首屏 gzip 基本持平（内联 16.4KB vs HTML 5.4KB + 共享 CSS 10.8KB），单页 HTML 原始体积 67KB → 13KB，CSS 可跨页缓存
+- 补充测试：搜索 pending/错误/键盘、进度条区间、`highlightSafe` 实体、`rehype-base-links`、`scanThemes` 自定义目录、`formatDateISO` UTC
+
+
 ### 📝 Docs
 
 - 明确「两条版本线」：本仓 semver 是模板契约（主题 token / 脚本 CLI / 目录约定），派生站点有自己的发版史，

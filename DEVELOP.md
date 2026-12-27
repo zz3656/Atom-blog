@@ -145,8 +145,9 @@ Atom/
 │   └── convert-hexo.mjs       # Hexo 迁移工具（可选用）
 ├── astro-plugins/
 │   ├── remark-img-lazy.mjs    # Markdown 图片自动加 lazy loading
+│   ├── rehype-base-links.mjs  # 正文站内绝对链接自动补部署 base
 │   ├── rehype-table-scroll.mjs # 宽表格包进可横向滚动的容器
-│   └── theme-loader.mjs       # 构建时扫描 src/themes/，生成 CSS 入口
+│   └── theme-loader.mjs       # 构建时扫描 src/themes/，生成主题入口（复用 utils/themes.ts）
 ├── public/                    # 静态资源（原样复制到 dist/）
 │   ├── favicon.svg            # 网站图标
 │   ├── manifest.json          # PWA 配置
@@ -240,8 +241,9 @@ Atom/
 │   └── convert-hexo.mjs       # Hexo migration tool (optional)
 ├── astro-plugins/
 │   ├── remark-img-lazy.mjs    # Auto-add loading=lazy to Markdown images
+│   ├── rehype-base-links.mjs  # Prefixes root-absolute content links with the deploy base
 │   ├── rehype-table-scroll.mjs # Wrap wide tables in a scroll container
-│   └── theme-loader.mjs       # Build-time scan src/themes/, generate CSS entry
+│   └── theme-loader.mjs       # Build-time theme scan (reuses utils/themes.ts)
 ├── public/                    # Static assets (copied to dist/)
 │   ├── favicon.svg            # Site favicon
 │   ├── manifest.json          # PWA config

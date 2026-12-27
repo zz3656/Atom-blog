@@ -43,7 +43,7 @@
 | 📁 **Category + Tags**  | Categories (one per article) + tags (multiple per article)                                                        |
 | 🚀 **Dual Deploy**      | GitHub Actions auto-build, supports GitHub Pages / Cloudflare Pages                                              |
 | 🔍 **SEO Friendly**     | Semantic HTML, Open Graph / Twitter Card / JSON-LD, canonical URL, Sitemap, RSS                                |
-| 📦 **Tiny Size**        | Homepage HTML ~14KB gzipped (CSS inline, no extra request); single post ~18KB gzipped                            |
+| 📦 **Tiny Size**       | Homepage HTML ~5KB gzipped (plus ~11KB shared CSS, cached across pages); single post HTML ~9KB gzipped |
 | 💯 **Lighthouse-Ready** | Built-in semantics for 100/100 scores: canonical, OG/Twitter, JSON-LD, sitemap, RSS, a11y skip-link              |
 | 🎚️ **Token Design System** | 12 semantic surface tokens drive every color; components hardcode zero colors, third-party themes plug in with zero config |
 | 📐 **Ruler Visual Language** | Tick-marked rules run through the site; every log entry is a tick on a vertical ruler spine                        |
@@ -75,6 +75,7 @@ Atom/
 ├── astro-plugins/               # Build-time remark / rehype plugins
 │   ├── theme-loader.mjs         # Scans src/themes/, generates the CSS entry
 │   ├── remark-img-lazy.mjs      # Auto-add loading="lazy" to Markdown images
+│   ├── rehype-base-links.mjs    # Prefixes root-absolute content links with the deploy base
 │   └── rehype-table-scroll.mjs  # Wraps wide tables in a scroll container
 ├── public/                      # Static assets (copied verbatim to dist/)
 │   ├── favicon.svg              # Browser tab icon

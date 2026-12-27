@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isValidThemeId, isValidMode, scanThemes } from '../src/utils/themes';
 
 describe('isValidThemeId', () => {
@@ -102,5 +105,33 @@ describe('scanThemes', () => {
     const themes = scanThemes();
     const dual = themes.filter((t) => t.modes.includes('light') && t.modes.includes('dark'));
     expect(dual.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('scanThemes options', () => {
+  it('scans a custom directory and reports invalid themes via onWarn', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atom-themes-'));
+    try {
+      mkdirSync(join(dir, 'good'));
+      writeFileSync(
+        join(dir, 'good', 'manifest.json'),
+        JSON.stringify({ id: 'good', name: 'Good', modes: ['light'], default: true }),
+      );
+      writeFileSync(join(dir, 'good', 'light.css'), ':root {}');
+
+      mkdirSync(join(dir, 'bad'));
+      writeFileSync(
+        join(dir, 'bad', 'manifest.json'),
+        JSON.stringify({ id: 'other', name: 'Bad', modes: ['light'] }),
+      );
+
+      const warnings: string[] = [];
+      const themes = scanThemes({ themesDir: dir, onWarn: (m) => warnings.push(m) });
+      expect(themes.map((t) => t.id)).toEqual(['good']);
+      expect(themes[0].default).toBe(true);
+      expect(warnings.some((m) => m.includes('bad'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
