@@ -3,6 +3,7 @@ import { unified } from '@astrojs/markdown-remark';
 import sitemap from '@astrojs/sitemap';
 import remarkImgLazy from './astro-plugins/remark-img-lazy.mjs';
 import rehypeTableScroll from './astro-plugins/rehype-table-scroll.mjs';
+import rehypeBaseLinks from './astro-plugins/rehype-base-links.mjs';
 import themeLoader from './astro-plugins/theme-loader.mjs';
 import { readFileSync } from 'node:fs';
 import { loadPosts } from './scripts/lib/blog-posts.mjs';
@@ -15,7 +16,9 @@ const isGitHubPages = process.env.DEPLOY_TARGET === 'github' || process.env.PAGE
 
 // 站点元数据来自 site.config.json（数据文件；派生站点只改它，不动本文件）
 // 环境变量优先，便于 CI / 多目标部署覆盖。
-const siteConfig = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url), 'utf-8'));
+const siteConfig = JSON.parse(
+  readFileSync(new URL('./site.config.json', import.meta.url), 'utf-8'),
+);
 
 const repoName = process.env.REPO_NAME || siteConfig.repo || 'Atom';
 const githubUser = process.env.GITHUB_USER || siteConfig.githubUser || 'zz3656';
@@ -75,13 +78,13 @@ export default defineConfig({
   // HTML 压缩优化
   build: {
     compressHTML: true,
-    // 项目所有 CSS 都内联到 HTML，省一次 HTTP 请求（适合博客这种小项目）
-    inlineStylesheets: 'always',
+    // 样式表抽成带哈希的共享 CSS 文件（约 54KB / gzip ~10.8KB）供各页复用：
+    // 实测内联('always')首屏 gzip 与“外链 HTML + CSS”基本持平（16.4KB vs 5.4KB + 10.8KB），
+    // 但外链可跨页缓存，单页 HTML 原始体积从 ~67KB 降到 ~13KB。
+    inlineStylesheets: 'auto',
   },
   vite: {
     plugins: [themeLoader()],
-    // 说明：CSS 已由 build.inlineStylesheets:'always' 全量内联进 HTML，
-    // 因此不再设置 vite.build.cssCodeSplit（两者互相抵消，纯属噪音）。
   },
 
   markdown: {
@@ -89,7 +92,8 @@ export default defineConfig({
     // （旧的 markdown.remarkPlugins 顶层写法已废弃）
     processor: unified({
       remarkPlugins: [remarkImgLazy],
-      rehypePlugins: [rehypeTableScroll],
+      // rehypeBaseLinks: 正文里的站内绝对链接自动补部署 base（GitHub Pages 子路径）
+      rehypePlugins: [rehypeTableScroll, [rehypeBaseLinks, { base }]],
     }),
     shikiConfig: {
       // Shiki 输出两套颜色，CSS 变量 --shiki-dark 控制切换（见 src/styles/_modules/_post.css）
