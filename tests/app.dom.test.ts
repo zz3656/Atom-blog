@@ -138,16 +138,18 @@ describe('highlightSafe', () => {
     expect(result).toContain('&lt;');
     expect(result).toContain('&gt;');
   });
+  it('does not corrupt HTML entities when the query matches inside them', () => {
+    const { highlightSafe } = get();
+    expect(highlightSafe('Tom & Jerry', 'amp')).toBe('Tom &amp; Jerry');
+    expect(highlightSafe('A & B', 'amp')).toBe('A &amp; B');
+  });
 });
 
 describe('scorePost', () => {
   it('returns 0 for non-matching query', () => {
     const { scorePost } = get();
     expect(
-      scorePost(
-        { title: 'Hello', content: 'world', tags: ['foo'], categories: 'tech' },
-        'xyz',
-      ),
+      scorePost({ title: 'Hello', content: 'world', tags: ['foo'], categories: 'tech' }, 'xyz'),
     ).toBe(0);
   });
 
