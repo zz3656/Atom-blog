@@ -7,9 +7,10 @@
 //   - dev server 启动时
 //   - build 时
 
-import { readdirSync, readFileSync, statSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanThemes } from '../src/utils/themes.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // astro-plugins/theme-loader.mjs → 项目根 = ../
@@ -19,74 +20,12 @@ const OUT_DIR = join(ROOT, 'src', 'generated');
 const OUT_TS = join(OUT_DIR, 'themes.ts');
 const OUT_CSS = join(OUT_DIR, 'themes.css');
 
-/**
- * 主题 ID 合法性校验（与 src/utils/themes.ts 保持同步）。
- * 防止 XSS 或文件系统遍历。
- */
-const SAFE_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-function isValidThemeId(id) {
-  return SAFE_ID.test(id);
-}
-
+// 复用 src/utils/themes.ts 的唯一扫描/校验实现（构建插件与测试行为一致）
 function scan() {
-  if (!existsSync(THEMES_DIR)) return [];
-  const dirs = readdirSync(THEMES_DIR).filter((n) => statSync(join(THEMES_DIR, n)).isDirectory());
-  const themes = [];
-  for (const id of dirs) {
-    if (!isValidThemeId(id)) {
-      console.warn(`[theme-loader] Skipping "${id}": invalid id (must match ${SAFE_ID})`);
-      continue;
-    }
-    const manifestPath = join(THEMES_DIR, id, 'manifest.json');
-    if (!existsSync(manifestPath)) {
-      console.warn(`[theme-loader] Skipping "${id}": no manifest.json`);
-      continue;
-    }
-    try {
-      const parsed = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-      if (!parsed.id || !parsed.name || !Array.isArray(parsed.modes) || parsed.modes.length === 0) {
-        console.warn(`[theme-loader] Skipping "${id}": invalid manifest (missing id/name/modes)`);
-        continue;
-      }
-      // 检测实际存在的 mode 文件（manifest 可能声明但文件缺失）
-      const availableModes = parsed.modes.filter((m) => {
-        if (m !== 'light' && m !== 'dark') return false;
-        return existsSync(join(THEMES_DIR, id, `${m}.css`));
-      });
-      if (availableModes.length === 0) {
-        console.warn(`[theme-loader] Skipping "${id}": no light.css / dark.css found`);
-        continue;
-      }
-      // 主题包自带的两个可选项（安装主题 = 放一个目录，不改项目源码）：
-      //   overlay.css → 该主题作用域下的规则，随主题一起加载
-      //   hero.astro  → 该主题自己的首页 Hero，首页通过 import.meta.glob 取用
-      const hasOverlay = existsSync(join(THEMES_DIR, id, 'overlay.css'));
-      const hasHero = existsSync(join(THEMES_DIR, id, 'hero.astro'));
-      themes.push({
-        id: parsed.id,
-        name: parsed.name,
-        author: parsed.author || 'unknown',
-        version: parsed.version || '0.0.0',
-        description: parsed.description || '',
-        modes: availableModes,
-        preview: parsed.preview || '',
-        themeColor: parsed.themeColor || undefined,
-        default: parsed.default === true,
-        overlay: hasOverlay,
-        hero: hasHero,
-      });
-    } catch (e) {
-      console.warn(`[theme-loader] Skipping "${id}":`, e.message);
-    }
-  }
-  // 排序: 声明 default:true 的置顶，其余按 id 字典序（通用规则，无 per-id 特例）
-  themes.sort((a, b) => {
-    const ad = a.default ? 1 : 0;
-    const bd = b.default ? 1 : 0;
-    if (ad !== bd) return bd - ad;
-    return a.id.localeCompare(b.id);
+  return scanThemes({
+    themesDir: THEMES_DIR,
+    onWarn: (message) => console.warn(message.replace('[themes]', '[theme-loader]')),
   });
-  return themes;
 }
 
 function emitTs(themes) {
@@ -101,10 +40,14 @@ export const themes: ThemeManifest[] = ${json};
 `;
 
   let prev = '';
-  try { prev = readFileSync(OUT_TS, 'utf-8'); } catch {}
+  try {
+    prev = readFileSync(OUT_TS, 'utf-8');
+  } catch {}
   if (prev !== content) {
     writeFileSync(OUT_TS, content, 'utf-8');
-    console.log(`[theme-loader] Generated ${themes.length} theme(s) → ${OUT_TS.replace(ROOT + '/', '')}`);
+    console.log(
+      `[theme-loader] Generated ${themes.length} theme(s) → ${OUT_TS.replace(ROOT + '/', '')}`,
+    );
   }
 }
 
@@ -139,10 +82,14 @@ function emitCss(themes) {
   const content = `${header}\n${lines.join('\n')}\n`;
 
   let prev = '';
-  try { prev = readFileSync(OUT_CSS, 'utf-8'); } catch {}
+  try {
+    prev = readFileSync(OUT_CSS, 'utf-8');
+  } catch {}
   if (prev !== content) {
     writeFileSync(OUT_CSS, content, 'utf-8');
-    console.log(`[theme-loader] Generated CSS entry → ${OUT_CSS.replace(ROOT + '/', '')} (${lines.length} @imports)`);
+    console.log(
+      `[theme-loader] Generated CSS entry → ${OUT_CSS.replace(ROOT + '/', '')} (${lines.length} @imports)`,
+    );
   }
 }
 
@@ -164,19 +111,16 @@ export default function themeLoaderPlugin() {
       server = s;
       try {
         s.watcher.add(THEMES_DIR);
-        s.watcher.on('change', (file) => {
-          if (file.startsWith(THEMES_DIR)) {
-            emitAll();
-            // CSS 已在 HMR；同时 themes.ts 变化需要 full-reload 才能让 Astro 重新 import
-            server.ws.send({ type: 'full-reload' });
-          }
-        });
-        s.watcher.on('add', (file) => {
-          if (file.startsWith(THEMES_DIR)) {
-            emitAll();
-            server.ws.send({ type: 'full-reload' });
-          }
-        });
+        const onThemeChange = (file) => {
+          if (!file.startsWith(THEMES_DIR)) return;
+          emitAll();
+          // CSS 已在 HMR；同时 themes.ts 变化需要 full-reload 才能让 Astro 重新 import
+          server.ws.send({ type: 'full-reload' });
+        };
+        // 覆盖主题目录文件的增 / 改 / 删，以及整个主题目录被删除
+        for (const event of ['change', 'add', 'unlink', 'unlinkDir']) {
+          s.watcher.on(event, onThemeChange);
+        }
       } catch {}
     },
     handleHotUpdate({ file }) {
