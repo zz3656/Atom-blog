@@ -4,6 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import remarkImgLazy from './astro-plugins/remark-img-lazy.mjs';
 import rehypeTableScroll from './astro-plugins/rehype-table-scroll.mjs';
 import rehypeBaseLinks from './astro-plugins/rehype-base-links.mjs';
+import rehypeExternalLinks from './astro-plugins/rehype-external-links.mjs';
 import themeLoader from './astro-plugins/theme-loader.mjs';
 import { readFileSync } from 'node:fs';
 import { loadPosts } from './scripts/lib/blog-posts.mjs';
@@ -93,7 +94,12 @@ export default defineConfig({
     processor: unified({
       remarkPlugins: [remarkImgLazy],
       // rehypeBaseLinks: 正文里的站内绝对链接自动补部署 base（GitHub Pages 子路径）
-      rehypePlugins: [rehypeTableScroll, [rehypeBaseLinks, { base }]],
+      // rehypeExternalLinks: 正文里的外链自动 target=_blank（站内链接不动；作者手写属性优先）
+      rehypePlugins: [
+        rehypeTableScroll,
+        [rehypeBaseLinks, { base }],
+        [rehypeExternalLinks, { site, base }],
+      ],
     }),
     shikiConfig: {
       // Shiki 输出两套颜色，CSS 变量 --shiki-dark 控制切换（见 src/styles/_modules/_post.css）
